@@ -22,11 +22,15 @@ def parse(title, wk):
     rows = wk['day4']
     summary = (rows[0][3] if len(rows[0]) > 3 else '').strip()
     summary = re.sub(r'^▶ Timer\s*·\s*', '', summary)
+    summary = re.sub(r'\s*·\s*About \d+ min$', '', summary)
     header = rows[1]
-    items = []
+    items, fin = [], None
     for r in rows[2:]:
         r = r + [''] * (10 - len(r))
         if not r[0].strip():
+            continue
+        if r[2].strip() == 'F':  # finisher row, done by everyone together at the end
+            fin = {'name': r[0].strip(), 'reps': int(r[5]), 'work': secs(r[6]), 'rest': secs(r[7]), 'note': r[8].strip()}
             continue
         items.append({'code': r[2].strip(), 'name': r[0].strip(), 'F': r[5], 'G': r[6].strip(), 'H': r[7].strip(), 'note': r[8].strip()})
     s = summary.lower()
@@ -37,7 +41,7 @@ def parse(title, wk):
         groups.setdefault(key, []).append(it)
 
     def note_clean(n):
-        n = re.sub(r'\s*·?\s*(Rest \d+ min → Pod \w|\d+ min → \w\d|Straight to \w\d|Log your rounds)\s*$', '', n)
+        n = re.sub(r'\s*·?\s*(Rest \d+ min → Pod \w|\d+ min → \w\d|Straight to \w\d|Log your rounds|Rest \d+ min, then your group moves to the next pod)\s*$', '', n)
         return n.strip(' ·')
 
     def mk_groups(label_fn, rx_fn, meta=None):
@@ -118,12 +122,16 @@ def parse(title, wk):
                  howTo='Do all your sets at a station, then move on at "Next station". Groups start at different stations.')
     else:  # pods of interval work
         rounds = int(first['F'])
-        m = re.search(r'(\d+)\s*min between pods', s); m2 = re.search(r'(\d+)s between pods', s)
+        m = re.search(r'(\d+)\s*min between pods', s) or re.search(r'rest (\d+) min, move to the next pod', s); m2 = re.search(r'(\d+)s between pods', s)
         change = int(m.group(1)) * 60 if m else int(m2.group(1)) if m2 else 60
         c.update(format='pods', params={'rounds': rounds, 'work': secs(first['G']), 'rest': secs(first['H']), 'change': change},
                  groups=mk_groups(lambda gi, k: 'Pod ' + k, lambda it: '', lambda gi, its: '%d rounds · %s on / %s off' % (rounds, first['G'], first['H'])),
                  startText='Go to your first station', firstWhere='Pod 1 of %d · Round 1 of %d' % (len(groups), rounds),
-                 howTo='Each group starts at a different station and rotates after every interval. %s between pods.' % ('%d min' % (change // 60) if change % 60 == 0 else '%ds' % change))
+                 howTo=('Each group starts at a different pod and does its 4 exercises in order, %s on, %s off, %d times through. Then rest %s and the whole group moves to the next pod.' % (first['G'], first['H'], rounds, '%d min' % (change // 60) if change % 60 == 0 else '%ds' % change))
+                       if fin else 'Each group starts at a different station and rotates after every interval. %s between pods.' % ('%d min' % (change // 60) if change % 60 == 0 else '%ds' % change))
+        if fin:
+            c['params']['finisher'] = fin
+            c['howTo'] += ' Finish together: %d race starts, %ds on, %ds rest.' % (fin['reps'], fin['work'], fin['rest'])
     return c
 
 PAGE = '''<!doctype html>
@@ -172,7 +180,7 @@ PAGE = '''<!doctype html>
 </section>
 <script>window.CIRCUIT = {circuit};</script>
 <script src="../../assets/voices.js"></script>
-<script src="../../assets/timer.js?v=4"></script>
+<script src="../../assets/timer.js?v=5"></script>
 </body>
 </html>
 '''

@@ -22,11 +22,19 @@
         const n = g.items.length;
         for (let r = 1; r <= p.rounds; r++) for (let si = 0; si < n; si++) {
           const lastSt = si === n - 1, lastR = r === p.rounds;
-          out.push(S('work', p.work, 'start', 'Station ' + (si + 1) + ' of ' + n, '', 'Pod ' + (gi + 1) + ' of ' + G + ' · Round ' + r + ' of ' + p.rounds));
+          out.push(S('work', p.work, 'start', (p.finisher ? 'Exercise ' : 'Station ') + (si + 1) + ' of ' + n, '', 'Pod ' + (gi + 1) + ' of ' + G + ' · Round ' + r + ' of ' + p.rounds));
           if (lastSt && lastR) { if (gi < G - 1) out.push(S('change', p.change, 'change', 'Move to your next pod', 'Pod ' + (gi + 2) + ' of ' + G + ' starts next', 'Pod ' + (gi + 2) + ' of ' + G + ' · Round 1 of ' + p.rounds)); }
-          else out.push(S('rest', p.rest, 'down', 'Rotate to your next station', lastSt ? 'Round ' + (r + 1) + ' starts next' : '', 'Pod ' + (gi + 1) + ' of ' + G + ' · Round ' + (lastSt ? r + 1 : r) + ' of ' + p.rounds));
+          else out.push(S('rest', p.rest, 'down', p.finisher ? 'Rest, next exercise' : 'Rotate to your next station', lastSt ? 'Round ' + (r + 1) + ' starts next' : '', 'Pod ' + (gi + 1) + ' of ' + G + ' · Round ' + (lastSt ? r + 1 : r) + ' of ' + p.rounds));
         }
       });
+      const F = p.finisher;
+      if (F) {
+        out.push(S('change', p.change, 'change', 'Everyone together for the finisher', F.name + ' · ' + F.reps + ' race starts', 'Finisher'));
+        for (let k = 1; k <= F.reps; k++) {
+          out.push(S('work', F.work, 'start', 'Race start ' + k + ' of ' + F.reps, F.name, 'Finisher'));
+          if (k < F.reps) out.push(S('rest', F.rest, 'down', 'Rest', 'Race start ' + (k + 1) + ' next', 'Finisher'));
+        }
+      }
     } else if (f === 'stations') {
       const n = c.groups[0].items.length;
       for (let st = 1; st <= n; st++) for (let s = 1; s <= p.sets; s++) {
@@ -303,7 +311,8 @@
     $('groups').innerHTML = c.groups.map(g =>
       '<div class="group"><h3>' + esc(g.label) + '</h3><ol>' +
       g.items.map(it => '<li><b>' + esc(it.code) + '</b><span>' + esc(it.name) + (it.rx || it.note ? '<small>' + esc([it.rx, it.note].filter(Boolean).join(' · ')) + '</small>' : '') + '</span></li>').join('') +
-      '</ol>' + (g.meta ? '<div class="meta">' + esc(g.meta) + '</div>' : '') + '</div>').join('');
+      '</ol>' + (g.meta ? '<div class="meta">' + esc(g.meta) + '</div>' : '') + '</div>').join('') +
+      (c.params.finisher ? '<div class="group"><h3>Finisher</h3><ol><li><b>F</b><span>' + esc(c.params.finisher.name) + (c.params.finisher.note ? '<small>' + esc(c.params.finisher.note) + '</small>' : '') + '</span></li></ol><div class="meta">Everyone together · ' + c.params.finisher.reps + ' × ' + c.params.finisher.work + 's on / ' + c.params.finisher.rest + 's off</div></div>' : '');
   }
 
   /* ---------------- boot ---------------- */
