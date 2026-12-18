@@ -131,6 +131,7 @@ def parse(title, wk):
                        if fin else 'Each group starts at a different station and rotates after every interval. %s between pods.' % ('%d min' % (change // 60) if change % 60 == 0 else '%ds' % change))
         if fin:
             c['params']['finisher'] = fin
+            c['startText'] = 'Go to your first pod'
             c['howTo'] += ' Finish together: %d race starts, %ds on, %ds rest.' % (fin['reps'], fin['work'], fin['rest'])
     return c
 
